@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HMNS - Personality Perfume Quiz</title>
+<style>
+  /* ---------- basic look (kept clean & compact) ---------- */
+  :root{--brown:#000000;--orange:#d1d0cf;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg,#2c1810 0%, #000000 50%, #d1d0cf 100%);
+    min-height:100vh;color:#222;padding:28px;
+  }
+  .container{max-width:980px;margin:0 auto;background:rgba(255,255,255,0.96);border-radius:20px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,0.25)}
+  h1{color:white;background:linear-gradient(90deg,var(--brown),var(--orange));padding:10px 18px;border-radius:12px;display:inline-block;font-weight:300}
+  .intro{margin:18px 0 26px;color:#444}
+  .grid {display:grid;gap:16px}
+  .gender-selection{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:14px}
+  .gender-option{background:#faf6f3;border-radius:14px;padding:18px;text-align:center;cursor:pointer;border:2px solid transparent;transition:all .18s}
+  .gender-option:hover{transform:translateY(-4px);border-color:rgba(210,105,30,0.8);box-shadow:0 10px 20px rgba(0,0,0,0.08)}
+  .gender-emoji{font-size:36px;margin-bottom:8px}
+  .card{background:linear-gradient(135deg,#ffffff,#fffaf8);padding:20px;border-radius:14px}
+  .quiz-section{display:none}
+  .quiz-section.active{display:block}
+  .question-counter{color:var(--orange);font-weight:700;margin-bottom:6px}
+  .question h3{color:var(--brown);margin-bottom:12px}
+  .visual-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .option{background:#f8f6f4;padding:12px;border-radius:12px;text-align:center;cursor:pointer;border:2px solid transparent;transition:all .18s;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .option:hover{transform:translateY(-4px);border-color:rgba(210,105,30,0.6)}
+  .option.selected{background:linear-gradient(135deg,var(--brown),var(--orange));color:white;transform:scale(1.02)}
+  .option-emoji{font-size:28px;margin-bottom:8px}
+  .nav{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+  .btn{background:linear-gradient(135deg,var(--brown),var(--orange));color:white;border:none;padding:12px 22px;border-radius:999px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .progress-bar{height:10px;background:#eee;border-radius:6px;overflow:hidden;margin-bottom:14px}
+  .progress{height:100%;background:linear-gradient(90deg,var(--brown),var(--orange));width:0;transition:width .4s}
+  .result .recommendations{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+  .recommendation-card{background:#fff;padding:14px;border-radius:12px;border-left:6px solid var(--brown);box-shadow:0 8px 25px rgba(139,69,19,0.08)}
+  .perfume-name{font-weight:700;color:var(--brown);font-size:18px;margin-bottom:6px}
+  .perfume-type{color:var(--orange);font-weight:700;margin-bottom:8px}
+  .small{font-size:13px;color:#666;margin-top:8px}
+  footer{margin-top:18px;color:#555;font-size:13px;text-align:center}
+  @media (max-width:520px){ .option{min-height:100px} h1{font-size:22px} }
+</style>
+</head>
+<body>
+  <div class="container">
+<!-- Logo di tengah -->
+<div style="text-align:center; margin-bottom:20px;">
+  <img src="logo.png" alt="HMNS Logo" style="max-height:80px;">
+</div>
+
+    <p class="intro">Isi kuis singkat ini (±4 menit). Jawaban akan menentukan 3 rekomendasi parfum HMNS yang paling cocok berdasarkan gender & pola aktivitasmu.</p>
+
+    <!-- Welcome / Gender Select -->
+    <div id="welcome" class="card quiz-section active">
+      <h2 style="color:var(--brown)">Mulai Kuis</h2>
+      <p>Pilih kategori Anda:</p>
+      <div class="gender-selection">
+        <div class="gender-option" onclick="selectGender('men')">
+          <div class="gender-emoji">👨</div>
+          <div><strong>Pria</strong></div>
+          <div class="small">Parfum maskulin & berani</div>
+        </div>
+        <div class="gender-option" onclick="selectGender('women')">
+          <div class="gender-emoji">👩</div>
+          <div><strong>Wanita</strong></div>
+          <div class="small">Parfum feminin & expressive</div>
+        </div>
+        <div class="gender-option" onclick="selectGender('unisex')">
+          <div class="gender-emoji">🌟</div>
+          <div><strong>Unisex</strong></div>
+          <div class="small">Cocok untuk semua gender</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz -->
+    <div id="quiz" class="card quiz-section">
+      <div class="progress-bar"><div id="progress" class="progress"></div></div>
+      <div id="questionContainer"></div>
+
+      <div class="nav">
+        <button id="prevBtn" class="btn" onclick="previousQuestion()" disabled>Sebelumnya</button>
+        <div>
+          <button id="nextBtn" class="btn" onclick="nextQuestion()" disabled>Selanjutnya</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="result" class="card quiz-section">
+      <div class="result">
+        <h2 style="color:var(--brown)">Hasil Rekomendasi</h2>
+        <div id="resultSummary" class="small"></div>
+        <div class="recommendations" id="recommendations"></div>
+        <div style="text-align:center;margin-top:16px">
+          <button class="btn" onclick="restartQuiz()">Ulangi Kuis</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>HMNS Quiz •</footer>
+  </div>
+
+<script>
+/* ===================== QUESTIONS ===================== */
+const questions = [
+  { question: "Pilih tas yang paling mewakili gaya Anda:",
+    options: [
+      { text: "Adventure backpack", value: "outdoor", emoji: "🎒" },
+      { text: "Handbag / stylish", value: "social", emoji: "👜" },
+      { text: "Simple tote / minimal", value: "indoor", emoji: "👝" }
+    ]},
+  { question: "Gaya rambut yang paling mewakilimu:",
+    options: [
+      { text: "Sporty / praktis", value: "outdoor", emoji: "🏃‍♂️" },
+      { text: "Trendy / sering hangout", value: "social", emoji: "💇‍♀️" },
+      { text: "Natural / low-maintenance", value: "indoor", emoji: "🌿" }
+    ]},
+  { question: "Aktivitas weekend favoritmu:",
+    options: [
+      { text: "Outdoor: hiking / beach", value: "outdoor", emoji: "⛰️" },
+      { text: "Nightlife: konser / bar", value: "night", emoji: "🌙" },
+      { text: "Staycation / baca di kafe cozy", value: "indoor", emoji: "🏡" }
+    ]},
+  { question: "Kendaraan sehari-harimu:",
+    options: [
+      { text: "Motor / sepeda", value: "outdoor", emoji: "🏍️" },
+      { text: "Mobil / ride-hailing", value: "social", emoji: "🚗" },
+      { text: "Jalan kaki / transport umum", value: "indoor", emoji: "🚶" }
+    ]},
+  { question: "Kalau nongkrong, kamu pilih:",
+    options: [
+      { text: "Tempat outdoor / taman", value: "outdoor", emoji: "🌲" },
+      { text: "Kafe / restoran hits", value: "social", emoji: "☕" },
+      { text: "Tempat tenang & cozy", value: "indoor", emoji: "📚" }
+    ]},
+  { question: "Minuman favoritmu:",
+    options: [
+      { text: "Kopi hitam kuat", value: "night", emoji: "☕" },
+      { text: "Boba / minuman kekinian", value: "social", emoji: "🧋" },
+      { text: "Teh & minuman hangat", value: "indoor", emoji: "🍵" }
+    ]},
+  { question: "Pilih tipe liburan ideal:",
+    options: [
+      { text: "Adventure trip (pantai/gunung)", value: "outdoor", emoji: "🏕️" },
+      { text: "City trip & nightlife", value: "night", emoji: "🏙️" },
+      { text: "Hotel staycation / spa", value: "indoor", emoji: "🛏️" }
+    ]},
+  { question: "Di antara ini, mana yang paling mewakilimu?",
+    options: [
+      { text: "Enerjik & suka tantangan", value: "outdoor", emoji: "🔥" },
+      { text: "Sosial & suka bergaya", value: "social", emoji: "😄" },
+      { text: "Tenang & reflektif", value: "indoor", emoji: "🌙" }
+    ]},
+  { question: "Kamu lebih suka memakai parfum untuk:",
+    options: [
+      { text: "Aktivitas sehari-hari luar ruangan", value: "outdoor", emoji: "🌤️" },
+      { text: "Acara malam & special", value: "night", emoji: "✨" },
+      { text: "Ruang kerja / indoor", value: "indoor", emoji: "🏢" }
+    ]},
+  { question: "Seberapa sering kamu tampil di event malam/malam besar?",
+    options: [
+      { text: "Sering (club / konser / event)", value: "night", emoji: "🎶" },
+      { text: "Kadang (hangout & dinner)", value: "social", emoji: "🥂" },
+      { text: "Jarang / nggak terlalu", value: "indoor", emoji: "🕯️" }
+    ]}
+];
+
+/* ===================== PERFUME DATABASE (user list included) ===================== */
+const perfumeDB = {
+  men: [
+    {
+      id:"the_perfection",
+      name:"The Perfection",
+      price:"Rp 415.000",
+      type:"Fougere | Aromatic | Fresh",
+      description:"Spicy fougère, luxurious clean — ideal untuk pria yang mengejar kesempurnaan.",
+      notes:{top:"Bergamot, Elemi, Clove, Nutmeg", middle:"Lavender, Tagetes, Lily of the Valley", base:"Driftwood, Sandalwood, Leather"},
+      ketahanan:"4-6 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"the_prestige",
+      name:"The Prestige",
+      price:"Rp 395.000",
+      type:"Woody | Ambery | Spicy",
+      description:"Deep tobacco & spicy profile—perfekt untuk malam penuh prestise.",
+      notes:{top:"Grapefruit, Tobacco Leaves, Pink Pepper", middle:"Patchouli, Geranium, Orris", base:"Tolu, Vetiver, Labdanum"},
+      ketahanan:"5 jam", proyeksi:"1.5-2 meter"
+    },
+    {
+      id:"farhampton",
+      name:"Farhampton",
+      price:"Rp 369.000",
+      type:"Fougere | Aromatic | Warm",
+      description:"Ekstra tahan lama (extrait) — hangat, intimate; cocok untuk signature scent.",
+      notes:{top:"Bergamot, Ripe Fruit", middle:"Lavender, Orange Blossom", base:"Labdanum, Cedar Wood, Tonka Bean"},
+      ketahanan:"6-8 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"alpha",
+      name:"Alpha",
+      price:"Rp 320.000",
+      type:"Woody | Fresh | Green",
+      description:"Green tea accord — menenangkan & segar, cocok untuk aktivitas outdoor/siang.",
+      notes:{top:"Citrus, Grass", middle:"Green Tea Essence, Cedarwood", base:"Sandalwood, Musk"},
+      ketahanan:"3-6 jam", proyeksi:"1.5-2 meter"
+    },
+    {
+      id:"ambar_janma_m",
+      name:"Ambar Janma (set) - pria",
+      price:"Rp 500.000",
+      type:"Ambery | Woody | Aromatic",
+      description:"Dua-layer Ambar + Janma — kuat, unik, eksperimental untuk yang ingin standout.",
+      notes:{top:"Bergamot, Elemi, Clove", middle:"Lavender, Tagetes", base:"Sandalwood, Vetiver"},
+      ketahanan:"7-8 jam", proyeksi:"4-6 meter (jika layer dipakai)"
+    },
+    {
+      id:"unpatched",
+      name:"Unpatched",
+      price:"Rp 398.000",
+      type:"Patchouli | Woody | Ambery",
+      description:"Patchouli sentral, dry-down exellent — cocok untuk statement & malam.",
+      notes:{top:"Jasmine Sambac, Vanilla", middle:"Caramel, Rose", base:"Tonka Bean, Amber, Musk"},
+      ketahanan:"8-10 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"addict_m",
+      name:"Addict (men)",
+      price:"Rp 249.000",
+      type:"Oriental | Gourmand | Warm",
+      description:"Aromatic gourmand — manis & adiktif, cocok untuk suasana cozy atau date.",
+      notes:{top:"Berries", middle:"Red Rose, Coffee", base:"Patchouli, Amber, Tonka Beans"},
+      ketahanan:"6 jam", proyeksi:"2 meter"
+    }
+  ],
+
+  women: [
+    {
+      id:"orgsm",
+      name:"Orgsm",
+      price:"Rp 380.000",
+      type:"Floral Oriental | Sweet | Ambery",
+      description:"Formulasi biji vanilla yang mendalam — memikat & memorable (award-winning).",
+      notes:{top:"Red Apple", middle:"Rose, Jasmine, Peony", base:"Vanilla Beans, Amber"},
+      ketahanan:"6 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"eon",
+      name:"Essence of The Night (EoN)",
+      price:"Rp 374.000",
+      type:"White Floral | Green | Watery",
+      description:"Aroma Wijayakusuma night-blooming — eksotis & memikat, favorit malam.",
+      notes:{top:"White Floral", middle:"Jasmine, Night Blooming", base:"Green, Watery"},
+      ketahanan:"6 jam", proyeksi:"1.5-2 meter"
+    },
+    {
+      id:"eos",
+      name:"Essence of The Sun (EoS)",
+      price:"Rp 398.000",
+      type:"Oriental Floral | Solar | Soft Floral",
+      description:"Solar accord & warm floral — cerah, energik, pemenang award.",
+      notes:{top:"Bergamot, Coriander Seeds, Pink Pepper", middle:"Jasmine Sambac, Turkish Rose", base:"Vanilla, Tonka Bean"},
+      ketahanan:"7 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"unroses",
+      name:"Unrosed",
+      price:"Rp 374.000",
+      type:"Floral | Rose | Aromatic",
+      description:"Soliflore teknik — rose-forward dengan earthy grounding.",
+      notes:{top:"Floral", middle:"Earthy", base:"Musky"},
+      ketahanan:"5-7 jam", proyeksi:"1-1.5 meter"
+    },
+    {
+      id:"darker",
+      name:"Darker Shade of O",
+      price:"Rp 369.000",
+      type:"Oriental | Ambery | Intense",
+      description:"Versi gelap Orgsm: spicy, amber, seductive — ideal untuk malam.",
+      notes:{top:"Orange Blossom, Apple, Pepper", middle:"Cypriol, Caramel, Patchouli", base:"Vanilla Beans, Cedarwood, Amber, Vetiver"},
+      ketahanan:"5-6 jam", proyeksi:"1.5 meter"
+    },
+    {
+      id:"addict_f",
+      name:"Addict (women)",
+      price:"Rp 249.000",
+      type:"Oriental | Gourmand | Warm",
+      description:"Manis & adiktif — cocok untuk suasana hangat & feminin.",
+      notes:{top:"Berries", middle:"Red Rose, Coffee", base:"Patchouli, Amber, Tonka Beans"},
+      ketahanan:"6 jam", proyeksi:"2 meter"
+    },
+    {
+      id:"unt2",
+      name:"UNT 2",
+      price:"Rp 398.000",
+      type:"Woody | Creamy | Cozy",
+      description:"Versi UNT yang lebih creamy & cozy — untuk ruang indoor & santai.",
+      notes:{top:"Coriander, Violet Leaves", middle:"Figolide, Velvet Note", base:"Sandalwood, Vanilla"},
+      ketahanan:"4-5 jam", proyeksi:"1.5-2 meter"
+    },
+    {
+      id:"unt1",
+      name:"UNT 1",
+      price:"Rp 398.000",
+      type:"Woody | Creamy | Cozy",
+      description:"Signature UNT — kompleks & unik, everyday luxury.",
+      notes:{top:"Coriander, Violet Leaves", middle:"Figolide, Rose", base:"Sandalwood, Vanilla"},
+      ketahanan:"4-5 jam", proyeksi:"1.5-2 meter"
+    },
+    {
+      id:"ambar_janma_f",
+      name:"Ambar Janma (set) - wanita",
+      price:"Rp 500.000",
+      type:"Ambery | Floral | Rich",
+      description:"Layerable set Ambar+Janma — mewah & dramatis untuk event spesial.",
+      notes:{top:"Bergamot, Elemi", middle:"Lavender, Rose", base:"Amber, Sandalwood"},
+      ketahanan:"7-8 jam", proyeksi:"4-6 meter (Jika layer)"
+    }
+  ],
+
+  unisex: [
+    { id:"alpha_u", name:"Alpha", price:"Rp 320.000", type:"Woody | Fresh | Green", description:"Green tea therapeutic accord. Universal.", notes:{top:"Citrus, Grass"}, ketahanan:"3-4 jam", proyeksi:"1.5-2m" },
+    { id:"perfection_u", name:"The Perfection", price:"Rp 415.000", type:"Fougere | Fresh", description:"Clean & refined.", notes:{top:"Bergamot"}, ketahanan:"4-6 jam", proyeksi:"2m" },
+    { id:"addict_u", name:"Addict", price:"Rp 249.000", type:"Oriental | Gourmand", description:"Sweet & addictive.", notes:{top:"Berries"}, ketahanan:"6 jam", proyeksi:"2m" }
+  ]
+};
+
+/* ===================== MAPPING RULES =====================
+   We'll map dominant category + gender to candidate perfumes.
+   Priority lists are tuned to user's earlier rules.
+*/
+function getCandidates(gender, mainCat, secondaryCatCounts){
+  const cand = [];
+  if(gender === 'men'){
+    if(mainCat === 'outdoor'){
+      // outdoor -> The Perfection (priority), Alpha, Farhampton
+      cand.push(findById('men','the_perfection'));
+      cand.push(findById('men','alpha'));
+      cand.push(findById('men','farhampton'));
+    } else if(mainCat === 'night'){
+      // night -> The Prestige, Unpatched, Addict
+      cand.push(findById('men','the_prestige'));
+      cand.push(findById('men','unpatched'));
+      cand.push(findById('men','addict_m'));
+    } else if(mainCat === 'indoor'){
+      // indoor -> Farhampton, Addict, Ambar Janma
+      cand.push(findById('men','farhampton'));
+      cand.push(findById('men','addict_m'));
+      cand.push(findById('men','ambar_janma_m'));
+    } else if(mainCat === 'social'){
+      // social -> Alpha, The Perfection, Addict
+      cand.push(findById('men','alpha'));
+      cand.push(findById('men','the_perfection'));
+      cand.push(findById('men','addict_m'));
+    } else {
+      // fallback
+      cand.push(...perfumeDB.men.slice(0,3));
+    }
+  } else if(gender === 'women'){
+    if(mainCat === 'outdoor'){
+      // outdoor -> EoS, Orgsm, Unrosed
+      cand.push(findById('women','eos'));
+      cand.push(findById('women','orgsm'));
+      cand.push(findById('women','unroses'));
+    } else if(mainCat === 'night'){
+      // night -> EoN, Darker, Addict (female)
+      cand.push(findById('women','eon'));
+      cand.push(findById('women','darker'));
+      cand.push(findById('women','addict_f'));
+    } else if(mainCat === 'indoor'){
+      // indoor -> UNT 1, UNT 2, Unrosed
+      cand.push(findById('women','unt1'));
+      cand.push(findById('women','unt2'));
+      cand.push(findById('women','unroses'));
+    } else if(mainCat === 'social'){
+      // social -> Orgsm, EoS, Addict
+      cand.push(findById('women','orgsm'));
+      cand.push(findById('women','eos'));
+      cand.push(findById('women','addict_f'));
+    } else {
+      cand.push(...perfumeDB.women.slice(0,3));
+    }
+  } else {
+    // unisex: prefer alpha, perfection, addict
+    if(mainCat === 'outdoor'){
+      cand.push(findById('unisex','alpha_u'));
+      cand.push(findById('unisex','perfection_u'));
+      cand.push(findById('unisex','addict_u'));
+    } else if(mainCat === 'night'){
+      cand.push(findById('unisex','perfection_u'));
+      cand.push(findById('unisex','addict_u'));
+    } else {
+      cand.push(findById('unisex','alpha_u'));
+      cand.push(findById('unisex','perfection_u'));
+    }
+  }
+  // Filter any nulls (safety) and return up to 3 unique items
+  return Array.from(new Set(cand.filter(Boolean))).slice(0,3);
+}
+
+function findById(group, id){
+  const list = perfumeDB[group];
+  if(!list) return null;
+  return list.find(p => p.id === id || p.id === id.toLowerCase()) || null;
+}
+
+/* ===================== QUIZ LOGIC ===================== */
+let currentQuestion = 0;
+let answers = [];         // store chosen option values
+let selectedGender = "";  // 'men' | 'women' | 'unisex'
+
+const questionContainer = document.getElementById('questionContainer');
+const progressEl = document.getElementById('progress');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+function selectGender(g){
+  selectedGender = g;
+  document.getElementById('welcome').classList.remove('active');
+  document.getElementById('quiz').classList.add('active');
+  currentQuestion = 0;
+  answers = [];
+  showQuestion();
+}
+
+function showQuestion(){
+  const q = questions[currentQuestion];
+  questionContainer.innerHTML = `
+    <div class="question-counter">Pertanyaan ${currentQuestion+1} / ${questions.length}</div>
+    <div class="question"><h3>${q.question}</h3></div>
+    <div class="visual-options">
+      ${q.options.map((opt, i) => `
+        <div class="option ${answers[currentQuestion] === opt.value ? 'selected' : ''}" onclick="selectOption(${i})">
+          <div class="option-emoji">${opt.emoji}</div>
+          <div class="option-text"><strong>${opt.text}</strong></div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  updateNav();
+  updateProgress();
+}
+
+function selectOption(index){
+  const opt = questions[currentQuestion].options[index];
+  answers[currentQuestion] = opt.value;
+  // highlight UI selection
+  const opts = document.querySelectorAll('.option');
+  opts.forEach((el, idx) => el.classList.toggle('selected', idx === index));
+  nextBtn.disabled = false;
+}
+
+function nextQuestion(){
+  if(!answers[currentQuestion]) return;
+  if(currentQuestion < questions.length - 1){
+    currentQuestion++;
+    showQuestion();
+  } else {
+    // finish
+    computeResult();
+  }
+}
+
+function previousQuestion(){
+  if(currentQuestion > 0){
+    currentQuestion--;
+    showQuestion();
+  }
+}
+
+function updateNav(){
+  prevBtn.disabled = currentQuestion === 0;
+  nextBtn.disabled = !answers[currentQuestion];
+}
+
+function updateProgress(){
+  const pct = Math.round(((currentQuestion + 1) / questions.length) * 100);
+  progressEl.style.width = pct + '%';
+}
+
+/* ===================== RESULT COMPUTATION ===================== */
+function computeResult(){
+  document.getElementById('quiz').classList.remove('active');
+  document.getElementById('result').classList.add('active');
+
+  // count categories
+  const counts = { outdoor:0, night:0, indoor:0, social:0 };
+  answers.forEach(v => { if(counts[v] !== undefined) counts[v]++; });
+
+  // find main category (highest count). tie-breaker order: night > outdoor > social > indoor
+  const order = ['night','outdoor','social','indoor'];
+  let mainCat = order[0];
+  for(const k of Object.keys(counts)){
+    if(counts[k] > (counts[mainCat] || 0)) mainCat = k;
+    else if(counts[k] === counts[mainCat]){
+      // tie-breaker by order priority if equal
+      const idxK = order.indexOf(k), idxMain = order.indexOf(mainCat);
+      if(idxK >= 0 && idxMain >= 0 && idxK < idxMain) mainCat = k;
+    }
+  }
+
+  // get candidates using mapping
+  const candidates = getCandidates(selectedGender, mainCat, counts);
+
+  // build result UI
+  const resSummary = document.getElementById('resultSummary');
+  resSummary.innerHTML = `Gender: <strong>${capitalize(selectedGender)}</strong> · Aktivitas dominan: <strong>${capitalize(mainCat)}</strong>`;
+
+  const recContainer = document.getElementById('recommendations');
+  recContainer.innerHTML = '';
+  if(candidates.length === 0){
+    recContainer.innerHTML = '<div class="small">Maaf, tidak ada rekomendasi. Coba ulangi kuis dengan jawaban berbeda.</div>';
+    return;
+  }
+
+  // Display each candidate card
+  candidates.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'recommendation-card';
+    div.innerHTML = `
+      <div class="perfume-name">${p.name}</div>
+      <div class="perfume-type">${p.type}</div>
+      <div><strong>${p.price}</strong></div>
+      <div class="small">${escapeHtml(p.description)}</div>
+      <div class="small"><strong>Top notes:</strong> ${p.notes && p.notes.top ? p.notes.top : '-'}</div>
+      <div class="small"><strong>Ketahanan:</strong> ${p.ketahanan || '-' } • <strong>Proyeksi:</strong> ${p.proyeksi || '-'}</div>
+      <div style="margin-top:10px"><button class="btn" onclick="goToProduct('${p.id}')">Lihat Produk</button></div>
+    `;
+    recContainer.appendChild(div);
+  });
+}
+
+/* helper: simulate go to product (demo) */
+function goToProduct(id){
+  // In real implementation, route / link to product page.
+  alert('Buka halaman produk: ' + id + '\n(Pastikan link produk diimplementasi pada website produksi.)');
+}
+
+function restartQuiz(){
+  currentQuestion = 0;
+  answers = [];
+  selectedGender = '';
+  document.getElementById('result').classList.remove('active');
+  document.getElementById('welcome').classList.add('active');
+  // reset progress & buttons
+  progressEl.style.width = '0%';
+}
+
+/* small utils */
+function capitalize(s){ if(!s) return ''; return s.charAt(0).toUpperCase()+s.slice(1) }
+function escapeHtml(str){ if(!str) return ''; return String(str).replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]) }); }
+
+/* ===================== Auto-start: show first question only when gender chosen ===================== */
+/* nothing here - flow starts when user picks gender */
+
+</script>
+</body>
+</html>
